@@ -492,7 +492,15 @@ input:focus, select:focus { border-color: var(--accent); }
 /* Action buttons */
 #detail-actions {
   display: flex;
+  align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
+}
+#detail-secondary-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
   flex-wrap: wrap;
 }
 #btn-download {
@@ -504,13 +512,17 @@ input:focus, select:focus { border-color: var(--accent); }
 }
 #btn-download:hover:not(:disabled) { background: var(--accent-dim); }
 #btn-launch { display: none !important; }
-#btn-delete   { background: #3a1e1e; }
+#btn-delete   { 
+  background: #3a1e1e;
+  padding: 10px;
+}
 #btn-delete:hover:not(:disabled)   { background: var(--danger); }
 #btn-open-location {
   background: var(--bg3);
   border: 1px solid var(--border);
   color: var(--text-dim);
   font-size: 12px;
+  padding: 10px;
 }
 #btn-open-location:hover { background: var(--bg2); color: var(--text); }
 
@@ -1047,7 +1059,7 @@ input:focus, select:focus { border-color: var(--accent); }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 6px 12px;
+  padding: 12px 12px;
 }
 #btn-favorite svg { width: 16px; height: 16px; display: block; }
 #btn-favorite:hover { border-color: #f5c842; color: #f5c842; background: var(--bg2); }
