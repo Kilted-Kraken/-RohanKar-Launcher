@@ -156,6 +156,38 @@ function getTitle(game) {
   return (t && String(t).trim()) || game.identifier?.replace(/-/g, ' ') || 'Unknown';
 }
 
+function getYear(game) {
+  const raw = Array.isArray(game.date) ? game.date[0] : game.date;
+  if (!raw) return '';
+  const match = String(raw).match(/\b(19|20)\d{2}\b/);
+  if (match) return match[0];
+  const date = new Date(raw);
+  return Number.isNaN(date.getTime()) ? '' : String(date.getFullYear());
+}
+
+function normalizeMetadataValue(value) {
+  if (Array.isArray(value)) return value.map(v => String(v).trim()).filter(Boolean).join(', ');
+  return value ? String(value).trim() : '';
+}
+
+function getDeveloper(game) {
+  const creator = normalizeMetadataValue(game.creator);
+  if (creator) return creator;
+
+  const subjects = Array.isArray(game.subject) ? game.subject : [game.subject].filter(Boolean);
+  const tagged = subjects
+    .map(s => String(s).match(/^(?:developer|dev|studio|publisher)\s*[:\-]\s*(.+)$/i)?.[1]?.trim())
+    .filter(Boolean);
+  if (tagged.length) return tagged.join(', ');
+
+  const desc = normalizeMetadataValue(game.description);
+  const fromDescription = desc.match(/\b(?:developer|dev|studio|publisher)\s*[:\-]\s*([^.;\n\r]+)/i)?.[1]?.trim();
+  if (fromDescription) return fromDescription;
+
+  const fallback = subjects.find(s => !/(controller\s+support|deck\s+compatibility|widescreen|fov)/i.test(String(s)));
+  return normalizeMetadataValue(fallback);
+}
+
 function getThumb(game) {
   return `https://archive.org/services/img/${game.identifier}`;
 }
@@ -306,6 +338,73 @@ function closeAbout() {
 }
 
 // ─── Sort helpers ─────────────────────────────────────────────────────────────
+function arrangeSidebarControls() {
+  const navRow = document.getElementById('sidebar-nav-row');
+  const searchRow = document.getElementById('sidebar-search-row');
+  const bottomButtons = document.getElementById('sidebar-bottom-buttons');
+  const collectionsBtn = document.getElementById('btn-manage-collections');
+  const filterBtn = document.getElementById('btn-filter-sort');
+  const settingsBtn = document.getElementById('btn-settings');
+  const aboutBtn = document.getElementById('btn-about');
+  const downloadsBtn = document.getElementById('btn-downloads');
+  const appFooter = document.getElementById('app-footer');
+  const appFooterLeft = document.getElementById('app-footer-left');
+  const appFooterCenter = document.getElementById('app-footer-center');
+
+  if (navRow && collectionsBtn && collectionsBtn.parentElement !== navRow) {
+    collectionsBtn.classList.add('sidebar-icon-btn');
+    collectionsBtn.title = 'Manage Collections';
+    collectionsBtn.setAttribute('aria-label', 'Manage Collections');
+    navRow.appendChild(collectionsBtn);
+  }
+
+  if (searchRow && filterBtn && filterBtn.parentElement !== searchRow) {
+    filterBtn.classList.add('sidebar-icon-btn');
+    filterBtn.title = 'Filter & Sort';
+    filterBtn.setAttribute('aria-label', 'Filter and Sort');
+    document.getElementById('filter-sort-label')?.classList.add('sr-only');
+    searchRow.appendChild(filterBtn);
+  }
+  document.getElementById('sidebar-filter-bar')?.classList.add('hidden');
+
+  if (appFooter && appFooterLeft && appFooterCenter) {
+    [settingsBtn, aboutBtn].forEach(btn => {
+      if (!btn) return;
+      btn.classList.add('sidebar-icon-btn');
+      appFooterLeft.appendChild(btn);
+    });
+
+    if (downloadsBtn) {
+      appFooterCenter.appendChild(downloadsBtn);
+      if (!document.getElementById('downloads-footer-label')) {
+        const textNodes = [...downloadsBtn.childNodes].filter(n => n.nodeType === Node.TEXT_NODE);
+        textNodes.forEach(n => n.remove());
+        const label = document.createElement('span');
+        label.id = 'downloads-footer-label';
+        label.textContent = 'Downloads';
+        downloadsBtn.appendChild(label);
+
+        const notif = document.createElement('span');
+        notif.id = 'downloads-footer-notif';
+        notif.className = 'hidden';
+        downloadsBtn.appendChild(notif);
+
+        const loading = document.createElement('div');
+        loading.id = 'downloads-footer-loading';
+        const loadingBar = document.createElement('div');
+        loadingBar.id = 'downloads-footer-loading-bar';
+        loading.appendChild(loadingBar);
+        downloadsBtn.appendChild(loading);
+      }
+    }
+  }
+  bottomButtons?.remove();
+
+  const homeContent = document.getElementById('home-content');
+  const favoritesSection = document.getElementById('home-section-favorites');
+  if (homeContent && favoritesSection) homeContent.appendChild(favoritesSection);
+}
+
 function getSortedGames(games) {
   const query = searchInput.value.toLowerCase().trim();
   let filtered = query
@@ -344,11 +443,7 @@ function getSortedGames(games) {
       });
       break;
     case 'developer': {
-      const getDev = g => {
-        const s = Array.isArray(g.subject) ? g.subject[0] : (g.subject || '');
-        return String(s).toLowerCase();
-      };
-      filtered.sort((a, b) => getDev(a).localeCompare(getDev(b)));
+      filtered.sort((a, b) => getDeveloper(a).toLowerCase().localeCompare(getDeveloper(b).toLowerCase()));
       break;
     }
   }
@@ -366,6 +461,9 @@ function getSortedGames(games) {
 
 // ─── Init ─────────────────────────────────────────────────────────────────────
 async function init() {
+  arrangeSidebarControls();
+  updateDownloadsButton();
+
   // Window controls
   btnMinimize.addEventListener('click', () => window.electronAPI.windowMinimize());
   btnMaximize.addEventListener('click', () => window.electronAPI.windowMaximize());
@@ -414,13 +512,29 @@ async function init() {
   // Keyboard navigation in sidebar
   document.addEventListener('keydown', onGlobalKeydown);
 
+  async function onPrimaryAction() {
+    if (!selectedGame) return;
+    const installed = !!library[selectedGame.identifier]?.install_dir;
+    if (installed) return onLaunch();
+    return onDownload();
+  }
+
   // Download / launch / delete / open location
-  btnDownload.addEventListener('click', onDownload);
+  btnDownload.addEventListener('click', onPrimaryAction);
   btnLaunch.addEventListener('click',   onLaunch);
   btnDelete.addEventListener('click',   onDelete);
   btnOpenLocation.addEventListener('click', onOpenLocation);
   btnClearDefault.addEventListener('click', onClearDefault);
-  btnCancelDownload.addEventListener('click', onCancelDownload);
+  btnCancelDownload?.addEventListener('click', onCancelDownload);
+  // Detail inline progress removed; footer progress is used instead.
+  document.getElementById('home-banner-prev')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    showAdjacentFeatured(-1);
+  });
+  document.getElementById('home-banner-next')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    showAdjacentFeatured(1);
+  });
 
   // Filter & Sort modal
   document.getElementById('btn-filter-sort').addEventListener('click', openFilterSortModal);
@@ -513,16 +627,11 @@ async function init() {
   // Scan for pre-existing installs
   document.getElementById('btn-scan-games').addEventListener('click', onScanForGames);
 
-  // Download progress
+  // Download progress — update queue (footer progress updates via updateDownloadsButton)
   window.electronAPI.onDownloadProgress(({ identifier, percent }) => {
-    // Strictly ignore if not in queue or not actively downloading
     const entry = downloadQueue.get(identifier);
     if (!entry || entry.status !== 'downloading') return;
     dqSet(identifier, { percent });
-    if (selectedGame?.identifier === identifier) {
-      progressBar.style.width  = percent + '%';
-      progressText.textContent = percent + '%';
-    }
   });
 
   // Auto-updater
@@ -737,7 +846,7 @@ async function fetchGames() {
   try {
     const params = new URLSearchParams({
       q:      `uploader:${UPLOADER} mediatype:software`,
-      fl:     'identifier,title,description,date,addeddate,downloads,subject',
+      fl:     'identifier,title,description,date,addeddate,downloads,subject,creator',
       rows:   '500',
       start:  '0',
       output: 'json',
@@ -814,6 +923,26 @@ function renderLibraryGrid() {
     label.className   = 'card-label';
     label.textContent = getTitle(game);
 
+    const year      = getYear(game);
+    const developer = getDeveloper(game);
+    const meta = document.createElement('div');
+    meta.className = 'card-meta';
+
+    if (year) {
+      const yearEl = document.createElement('span');
+      yearEl.className = 'card-year';
+      yearEl.textContent = year;
+      meta.appendChild(yearEl);
+    }
+
+    if (developer) {
+      const developerEl = document.createElement('span');
+      developerEl.className = 'card-developer';
+      developerEl.textContent = developer;
+      developerEl.title = developer;
+      meta.appendChild(developerEl);
+    }
+
     // Vertical "Installed" label sits between the left accent bar and the thumb
     if (installed) {
       const installedLabel = document.createElement('span');
@@ -867,6 +996,7 @@ function renderLibraryGrid() {
 
     if (hasWide || hasFov || hasDeck || hasCtrl || isFav) textCol.appendChild(badgeStrip);
     textCol.appendChild(label);
+    if (year || developer) textCol.appendChild(meta);
 
     card.appendChild(textCol);
     card.addEventListener('click', () => showDetailView(game));
@@ -885,6 +1015,7 @@ function dqSet(identifier, fields) {
   // Sync to history
   syncToHistory(identifier, updated);
   updateDownloadsButton();
+  updateDetailProgressUI();
 }
 
 function dqDone(identifier) {
@@ -943,16 +1074,42 @@ function updateDownloadsButton() {
   const active = [...downloadQueue.values()].filter(
     e => e.status === 'downloading' || e.status === 'extracting'
   );
-  // Remove old badge
-  btn.querySelector('.dl-badge')?.remove();
+  const errors = [...downloadQueue.values()].filter(e => e.status === 'error');
+  const label = document.getElementById('downloads-footer-label');
+  const notif = document.getElementById('downloads-footer-notif');
+  const loadingBar = document.getElementById('downloads-footer-loading-bar');
+  const progress = document.getElementById('app-footer-progress');
+  const progressBar = document.getElementById('app-footer-progress-bar');
   if (active.length > 0) {
     btn.classList.add('has-active');
-    const badge = document.createElement('span');
-    badge.className   = 'dl-badge';
-    badge.textContent = active.length;
-    btn.appendChild(badge);
+    const avg = Math.round(active.reduce((sum, e) => sum + (e.percent || 0), 0) / active.length);
+    if (label) label.textContent = `${active.length} downloading`;
+    if (notif && errors.length > 0) {
+      notif.textContent = errors.length;
+      notif.classList.remove('hidden');
+    }
+    if (loadingBar) loadingBar.style.width = `${avg}%`;
+    if (progress && progressBar) {
+      progress.classList.add('hidden');
+      progressBar.style.width = '0%';
+    }
   } else {
     btn.classList.remove('has-active');
+    if (label) label.textContent = 'Downloads';
+    if (loadingBar) loadingBar.style.width = '0%';
+    if (progress && progressBar) {
+      progress.classList.add('hidden');
+      progressBar.style.width = '0%';
+    }
+    // Keep notification visible if there are errors (user must click to dismiss)
+    if (notif) {
+      if (errors.length > 0) {
+        notif.textContent = errors.length;
+        notif.classList.remove('hidden');
+      } else {
+        notif.classList.add('hidden');
+      }
+    }
   }
 }
 
@@ -960,6 +1117,9 @@ function openDownloadsModal() {
   gpModalFocusIdx = 0;
   renderDownloadsModal();
   document.getElementById('downloads-modal').classList.remove('hidden');
+  // Clear error notification when user opens modal
+  const notif = document.getElementById('downloads-footer-notif');
+  if (notif) notif.classList.add('hidden');
 }
 
 function closeDownloadsModal() {
@@ -1088,7 +1248,6 @@ function makeDmItem(entry, isActive) {
       renderDownloadsModal();
       updateDownloadsButton();
       if (selectedGame?.identifier === id) {
-        progressWrap.classList.add('hidden');
         refreshButtonStates();
       }
       renderLibraryGrid();
@@ -1144,7 +1303,7 @@ async function selectGame(game) {
   setDetailCover(thumbUrl);
   detailTitle.textContent = title;
 
-  const date      = game.date ? new Date(game.date).getFullYear() : '-';
+  const date = getYear(game) || '-';
   const downloads = game.downloads ? Number(game.downloads).toLocaleString() : '-';
   detailMeta.innerHTML =
     `<span>Year: <strong>${date}</strong></span>` +
@@ -1294,14 +1453,16 @@ async function refreshButtonStates() {
 
   const lib = library[selectedGame.identifier];
   const installed = !!(lib?.install_dir);
-  // Disable download if installed OR if this game is in the download queue
-  btnDownload.disabled = installed || downloadQueue.has(selectedGame.identifier);
-  btnLaunch.disabled   = !installed;
+  btnDownload.textContent = installed ? 'Launch' : 'Install';
+  btnDownload.disabled = !installed && downloadQueue.has(selectedGame.identifier);
+  btnLaunch.classList.add('hidden');
   btnDelete.disabled   = !installed;
   if (installed) {
+    btnDelete.classList.remove('hidden');
     btnOpenLocation.classList.remove('hidden');
     document.getElementById('btn-add-to-steam')?.classList.remove('hidden');
   } else {
+    btnDelete.classList.add('hidden');
     btnOpenLocation.classList.add('hidden');
     document.getElementById('btn-add-to-steam')?.classList.add('hidden');
   }
@@ -1312,6 +1473,7 @@ async function refreshButtonStates() {
   } else {
     btnClearDefault.classList.add('hidden');
   }
+  updateDetailProgressUI();
 }
 
 async function onClearDefault() {
@@ -1329,9 +1491,50 @@ async function onOpenLocation() {
 }
 
 function resetProgressUI() {
-  progressWrap.classList.add('hidden');
-  progressBar.style.width  = '0%';
-  progressText.textContent = '0%';
+  if (progressWrap) progressWrap.classList.add('hidden');
+  if (progressBar) progressBar.style.width = '0%';
+  if (progressText) progressText.textContent = '0%';
+  if (btnCancelDownload) btnCancelDownload.disabled = true;
+}
+
+function getSelectedGameDownloadKeys() {
+  if (!selectedGame) return [];
+  const baseId = selectedGame.identifier;
+  return [...downloadQueue.keys()].filter(key => key === baseId || key.startsWith(`${baseId}:`));
+}
+
+function updateDetailProgressUI() {
+  if (!progressWrap || !progressBar || !progressText || !btnCancelDownload) return;
+  const keys = getSelectedGameDownloadKeys();
+  if (!keys.length) {
+    progressWrap.classList.add('hidden');
+    progressBar.style.width  = '0%';
+    progressText.textContent = '0%';
+    btnCancelDownload.disabled = true;
+    return;
+  }
+
+  const entries = keys
+    .map(key => downloadQueue.get(key))
+    .filter(entry => entry && (entry.status === 'downloading' || entry.status === 'extracting'));
+  if (!entries.length) {
+    progressWrap.classList.add('hidden');
+    progressBar.style.width = '0%';
+    progressText.textContent = '0%';
+    btnCancelDownload.disabled = true;
+    return;
+  }
+
+  const downloading = entries.filter(e => e.status === 'downloading');
+  const extracting = entries.filter(e => e.status === 'extracting');
+  const percent = downloading.length > 0
+    ? Math.round(downloading.reduce((sum, entry) => sum + (entry.percent || 0), 0) / downloading.length)
+    : 100;
+
+  progressWrap.classList.remove('hidden');
+  progressBar.style.width = `${percent}%`;
+  progressText.textContent = extracting.length > 0 ? 'Extracting…' : `${percent}%`;
+  btnCancelDownload.disabled = false;
 }
 
 // ─── Download ─────────────────────────────────────────────────────────────────
@@ -1514,9 +1717,6 @@ async function startSingleDownload(queueKey, title, file, parentId) {
   const isPrimary = !parentId;
   if (isPrimary) {
     btnDownload.disabled = true;
-    progressWrap.classList.remove('hidden');
-    progressBar.style.width  = '0%';
-    progressText.textContent = '0%';
   }
 
   const result = await window.electronAPI.downloadStart({
@@ -1526,22 +1726,18 @@ async function startSingleDownload(queueKey, title, file, parentId) {
   });
 
   if (!downloadQueue.has(queueKey)) {
-    if (isPrimary) { progressWrap.classList.add('hidden'); refreshButtonStates(); }
+    if (isPrimary) { refreshButtonStates(); }
     return;
   }
 
   if (!result.ok) {
     dqSet(queueKey, { status: 'error', finishedAt: Date.now() });
     setTimeout(() => { downloadQueue.delete(queueKey); updateDownloadsButton(); }, 4000);
-    if (isPrimary) { progressWrap.classList.add('hidden'); refreshButtonStates(); }
+    if (isPrimary) { refreshButtonStates(); }
     return;
   }
 
   dqSet(queueKey, { status: 'extracting', percent: 100 });
-  if (isPrimary) {
-    progressBar.style.width  = '100%';
-    progressText.textContent = '100%';
-  }
 
   // Collection items: extract into a named subfolder inside the parent identifier's
   // install directory. e.g. ni-ghts-into-dreams_202511/Crazy Taxi/
@@ -1552,7 +1748,6 @@ async function startSingleDownload(queueKey, title, file, parentId) {
     subFolder:   parentId ? title : null, // subfolder name = game title for collection items
   });
 
-  if (isPrimary) progressWrap.classList.add('hidden');
 
   if (!extractResult.ok) {
     dqSet(queueKey, { status: 'error' });
@@ -1587,15 +1782,20 @@ async function startSingleDownload(queueKey, title, file, parentId) {
 async function onCancelDownload() {
   if (!selectedGame) return;
   const identifier = selectedGame.identifier;
-  // Delete from queue first so progress events can't re-insert it
-  downloadQueue.delete(identifier);
-  const hi = downloadHistory.findIndex(h => h.identifier === identifier);
-  if (hi >= 0) { downloadHistory[hi].status = 'error'; downloadHistory[hi].finishedAt = Date.now(); }
+  const queueKeys = getSelectedGameDownloadKeys();
+  if (!queueKeys.length) return;
+  queueKeys.forEach(key => downloadQueue.delete(key));
+  downloadHistory.forEach(h => {
+    if (h.identifier === identifier || h.identifier.startsWith(`${identifier}:`)) {
+      h.status = 'error';
+      h.finishedAt = Date.now();
+    }
+  });
   renderDownloadQueue();
   updateDownloadsButton();
-  progressWrap.classList.add('hidden');
+  updateDetailProgressUI();
   refreshButtonStates();
-  await window.electronAPI.downloadCancel({ identifier });
+  await Promise.all(queueKeys.map(key => window.electronAPI.downloadCancel({ identifier: key })));
 }
 
 // ─── Launch ───────────────────────────────────────────────────────────────────
@@ -1785,6 +1985,8 @@ async function onToggleFavorite() {
   library = await window.electronAPI.getLibrary();
   updateFavoriteButton();
   renderLibraryGrid();
+  renderHomeStats();
+  renderHomeFavoritesRow();
 }
 
 const SVG_FAVORITE = `<svg viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path d="M26.9 2.6 L33.3 13.1 45.3 15.9 Q46.5 16.3 47.2 17.3 48 18.2 48 19.4 47.9 20.6 47.1 21.6 L39.1 31 40.1 43.2 Q40.2 44.5 39.5 45.4 38.8 46.5 37.6 46.8 L35.3 46.7 24 42 12.6 46.7 10.3 46.8 Q9.1 46.5 8.4 45.4 7.7 44.5 7.8 43.2 L8.8 31 0.8 21.6 Q0 20.6 0 19.4 -0.1 18.2 0.7 17.3 1.4 16.3 2.6 15.9 L14.6 13.1 21 2.6 Q21.7 1.6 22.8 1.2 24 0.8 25.1 1.2 26.3 1.6 26.9 2.6"/></svg>`;
@@ -2119,6 +2321,49 @@ function syncFilterSortModal() {
 
 function applyFilterSort() {
   renderLibraryGrid();
+  renderActiveFilterRules();
+}
+
+function renderActiveFilterRules() {
+  const container = document.getElementById('active-filter-rules');
+  if (!container) return;
+  container.innerHTML = '';
+
+  const rules = [];
+  if (activeFilter !== 'all') {
+    const label = activeFilter === 'favorites' ? 'Favorites' : 'Installed';
+    rules.push({ key: 'filter', label });
+  }
+  if (activeCollection) {
+    const collection = collections.find(c => String(c.id) === String(activeCollection));
+    rules.push({ key: 'collection', label: collection?.name || 'Collection' });
+  }
+  if (sortOrder !== 'az') {
+    const sortLabels = { za: 'Z to A', 'date-archived': 'Date Added', 'date-published': 'Year', developer: 'Developer' };
+    rules.push({ key: 'sort', label: sortLabels[sortOrder] || 'Sort' });
+  }
+
+  container.classList.toggle('hidden', rules.length === 0);
+  rules.forEach(rule => {
+    const btn = document.createElement('button');
+    btn.className = 'filter-rule-chip';
+    btn.type = 'button';
+    btn.innerHTML = `<span>${rule.label}</span><span class="filter-rule-x">×</span>`;
+    btn.title = `Clear ${rule.label}`;
+    btn.addEventListener('click', () => {
+      if (rule.key === 'filter') activeFilter = 'all';
+      if (rule.key === 'collection') activeCollection = '';
+      if (rule.key === 'sort') {
+        sortOrder = 'az';
+        document.getElementById('sort-filter').value = 'az';
+      }
+      syncFilterSortModal();
+      renderFsCollectionPills();
+      applyFilterSort();
+      updateFilterSortLabel();
+    });
+    container.appendChild(btn);
+  });
 }
 
 // ─── Toast notification (gamepad-friendly, no alert() dialogs) ──────────────────
@@ -2159,6 +2404,7 @@ function updateFilterSortLabel() {
 
   const isDefault = activeFilter === 'all' && !activeCollection && sortOrder === 'az';
   btn.classList.toggle('is-active', !isDefault);
+  renderActiveFilterRules();
 }
 
 function openCollectionsModal() {
@@ -2322,6 +2568,7 @@ function showDetailView(game) {
 function renderHomeScreen() {
   renderHomeBanner();
   renderHomeStats();
+  renderHomeFavoritesRow();
   renderHomeRecentRow();
   renderHomePlayedRow();
   renderHomeRandomPick();
@@ -2380,6 +2627,14 @@ function startBannerRotation() {
   }, 18000);
 }
 
+function showAdjacentFeatured(dir) {
+  if (!allGames.length) return;
+  const currentIdx = Math.max(0, allGames.findIndex(g => g.identifier === homeFeaturedGame?.identifier));
+  const nextIdx = (currentIdx + dir + allGames.length) % allGames.length;
+  crossfadeBanner(allGames[nextIdx]);
+  startBannerRotation();
+}
+
 function crossfadeBanner(game) {
   const bg1 = document.getElementById('home-banner-bg');
   const bg2 = document.getElementById('home-banner-bg2');
@@ -2421,6 +2676,26 @@ function renderHomeStats() {
   document.getElementById('stat-collections').textContent = collections.length;
 }
 
+function renderHomeFavoritesRow() {
+  const section = document.getElementById('home-section-favorites');
+  const row     = document.getElementById('home-row-favorites');
+  if (!section || !row) return;
+  row.innerHTML = '';
+
+  const favorites = allGames
+    .filter(g => library[g.identifier]?.is_favorite)
+    .sort((a, b) => getTitle(a).localeCompare(getTitle(b)))
+    .slice(0, 20);
+
+  if (!favorites.length) {
+    section.style.display = 'none';
+    return;
+  }
+
+  section.style.display = '';
+  favorites.forEach(game => row.appendChild(makeHomeGameCard(game, 'favorite')));
+}
+
 // ── Recently Added row ─────────────────────────────────────────────────────────
 function renderHomeRecentRow() {
   const row = document.getElementById('home-row-recent');
@@ -2458,7 +2733,7 @@ function renderHomePlayedRow() {
 }
 
 // ── Home game card builder ─────────────────────────────────────────────────────
-// mode: 'date' | 'playtime' | null
+// mode: 'date' | 'playtime' | 'favorite' | null
 function makeHomeGameCard(game, mode) {
   const card = document.createElement('div');
   card.className = 'home-game-card';
@@ -2497,6 +2772,11 @@ function makeHomeGameCard(game, mode) {
       ptEl.innerHTML = `⏱ ${formatPlaytime(lib.playtime_secs)}`;
       card.appendChild(ptEl);
     }
+  }
+
+  if (mode === 'favorite') {
+    const favEl = document.createElement('span');
+    card.appendChild(favEl);
   }
 
   card.addEventListener('click', () => showDetailView(game));

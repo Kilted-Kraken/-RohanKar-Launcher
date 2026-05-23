@@ -26,8 +26,8 @@
       <span class="titlebar-title">RohanKar Launcher</span>
     </div>
     <div id="window-controls">
-      <button id="btn-minimize">─</button>
-      <button id="btn-maximize">□</button>
+      <button id="btn-minimize">&#8211;</button>
+      <button id="btn-maximize">&#9634;</button>
       <button id="btn-close">✕</button>
     </div>
   </div>
@@ -47,10 +47,13 @@
     <!-- Sidebar -->
     <aside id="sidebar">
       <div id="sidebar-top">
-        <div id="sidebar-search-row">
-          <button id="btn-home" title="Home">
+        <div id="sidebar-nav-row">
+          <button id="btn-home" class="sidebar-main-btn" title="Home" aria-label="Home">
         <svg viewBox="8 8 48 48" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path d="M56 32 Q56 42 48.95 48.95 42 56 32 56 22.05 56 15 48.95 8 42 8 32 8 22.05 15 15 22.05 8 32 8 42 8 48.95 15 56 22.05 56 32 M32 11 Q23.3 11 17.15 17.15 11 23.3 11 32 11 40.75 17.15 46.85 23.3 53 32 53 40.75 53 46.85 46.85 53 40.75 53 32 53 23.3 46.85 17.15 40.75 11 32 11 M20.6 30.55 L30.6 20.6 Q31.15 20 32 20 32.85 20 33.45 20.6 L43.45 30.55 Q44 31.1 44 31.95 L44 33.05 Q44 33.9 43.45 34.5 42.85 35.05 42 35.05 L40 35.05 40 41 Q40 41.85 39.45 42.45 38.85 43 38 43 L26 43 Q25.15 43 24.6 42.45 24 41.85 24 41 L24 35.05 22 35.05 Q21.15 35.05 20.6 34.5 20 33.9 20 33.05 L20 31.95 Q20 31.1 20.6 30.55 M28 39 L36 39 36 31 28 31 28 39"/></svg>
-      </button>
+            <span>Home</span>
+          </button>
+        </div>
+        <div id="sidebar-search-row">
           <div id="search-wrapper">
             <input id="search-input" type="text" placeholder="Search games…" />
             <button id="btn-search-clear" title="Clear search">✕</button>
@@ -64,6 +67,7 @@
           </button>
           <button id="btn-manage-collections" title="Manage Collections" style="flex:1;display:flex;align-items:center;justify-content:center;gap:5px;font-size:12px;padding:5px 10px;"><svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" fill="currentColor" style="width:16px;height:16px"><path d="M46 24 Q46 23.15 46.6 22.55 47.15 22 48 22 48.85 22 49.45 22.55 50 23.15 50 24 50 24.85 49.45 25.4 48.85 26 48 26 47.15 26 46.6 25.4 46 24.85 46 24 M38 24 Q38 23.15 38.6 22.55 39.15 22 40 22 40.85 22 41.45 22.55 42 23.15 42 24 42 24.85 41.45 25.4 40.85 26 40 26 39.15 26 38.6 25.4 38 24.85 38 24 M12.4 20.15 Q11 21.35 11 24 L11 40 Q11 45 16 45 L48 45 Q53 45 53 40 L53 24 Q53 19 48 19 L28.7 19 29.7 17.95 29.8 17.85 30.85 16 48 16 Q56 16 56 24 L56 40 Q56 48 48 48 L16 48 Q8 48 8 40 L8 24 Q8 19.8 10.2 17.8 L10.25 17.85 10.3 17.95 12.4 20.15 M25.4 22.45 Q25.95 22.85 26 23.8 L26 40.15 Q25.9 41.95 24.1 42 L15.9 42 Q14.05 41.95 14 40.1 L14 23.9 Q14.05 22.9 14.6 22.4 L16.7 24.6 Q18 26 20 26 21.85 26.05 23.3 24.65 L23.3 24.6 25.4 22.45 M38 40 Q38 39.15 38.6 38.55 39.15 38 40 38 40.85 38 41.45 38.55 42 39.15 42 40 42 40.85 41.45 41.4 40.85 42 40 42 39.15 42 38.6 41.4 38 40.85 38 40 M46 40 Q46 39.15 46.6 38.55 47.15 38 48 38 48.85 38 49.45 38.55 50 39.15 50 40 50 40.85 49.45 41.4 48.85 42 48 42 47.15 42 46.6 41.4 46 40.85 46 40 M38 32 Q38 31.15 38.6 30.55 39.15 30 40 30 40.85 30 41.45 30.55 42 31.15 42 32 42 32.85 41.45 33.4 40.85 34 40 34 39.15 34 38.6 33.4 38 32.85 38 32 M46 32 Q46 31.15 46.6 30.55 47.15 30 48 30 48.85 30 49.45 30.55 50 31.15 50 32 50 32.85 49.45 33.4 48.85 34 48 34 47.15 34 46.6 33.4 46 32.85 46 32 M18.85 22.5 L12.45 15.85 Q12 15.35 12 14.65 12 13.95 12.45 13.5 12.9 13 13.6 13 L26.4 13 Q27.05 13 27.55 13.5 28 13.95 28 14.65 28 15.35 27.55 15.85 L21.15 22.5 Q20.65 23 20 23 19.3 23 18.85 22.5 M30 40 Q30 39.15 30.6 38.55 31.15 38 32 38 32.85 38 33.45 38.55 34 39.15 34 40 34 40.85 33.45 41.4 32.85 42 32 42 31.15 42 30.6 41.4 30 40.85 30 40 M30 32 Q30 31.15 30.6 30.55 31.15 30 32 30 32.85 30 33.45 30.55 34 31.15 34 32 34 32.85 33.45 33.4 32.85 34 32 34 31.15 34 30.6 33.4 30 32.85 30 32 M30 24 Q30 23.15 30.6 22.55 31.15 22 32 22 32.85 22 33.45 22.55 34 23.15 34 24 34 24.85 33.45 25.4 32.85 26 32 26 31.15 26 30.6 25.4 30 24.85 30 24"/></svg>Collections</button>
         </div>
+        <div id="active-filter-rules" class="hidden"></div>
         <!-- Hidden inputs kept for JS compatibility -->
         <select id="sort-filter" style="display:none">
           <option value="az">Title A → Z</option>
@@ -112,6 +116,8 @@
           <div id="home-banner-bg"></div>
           <div id="home-banner-bg2"></div>
           <img id="home-banner-local" class="hidden" alt="" />
+          <button id="home-banner-prev" class="home-banner-nav" title="Previous featured game" aria-label="Previous featured game">‹</button>
+          <button id="home-banner-next" class="home-banner-nav" title="Next featured game" aria-label="Next featured game">›</button>
           <div id="home-banner-overlay">
             <div id="home-banner-label">Featured</div>
             <h2 id="home-banner-title"></h2>
@@ -121,6 +127,10 @@
 
         <!-- Scrollable content -->
         <div id="home-content">
+          <div id="home-page-title">
+            <h2>Home</h2>
+            <span>Browse, launch, and manage your game archive.</span>
+          </div>
 
           <!-- Stats strip -->
           <div id="home-stats">
@@ -131,6 +141,15 @@
             <div class="home-stat"><span class="home-stat-num" id="stat-favorites">—</span><span class="home-stat-label">Favorites</span></div>
             <div class="home-stat-divider"></div>
             <div class="home-stat"><span class="home-stat-num" id="stat-collections">—</span><span class="home-stat-label">Collections</span></div>
+          </div>
+
+          <!-- Favorites -->
+          <div class="home-section" id="home-section-favorites">
+            <h3 class="home-section-title">
+              <svg class="section-icon favorite-icon" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path d="M26.9 2.6 L33.3 13.1 45.3 15.9 Q46.5 16.3 47.2 17.3 48 18.2 48 19.4 47.9 20.6 47.1 21.6 L39.1 31 40.1 43.2 Q40.2 44.5 39.5 45.4 38.8 46.5 37.6 46.8 L35.3 46.7 24 42 12.6 46.7 10.3 46.8 Q9.1 46.5 8.4 45.4 7.7 44.5 7.8 43.2 L8.8 31 0.8 21.6 Q0 20.6 0 19.4 -0.1 18.2 0.7 17.3 1.4 16.3 2.6 15.9 L14.6 13.1 21 2.6 Q21.7 1.6 22.8 1.2 24 0.8 25.1 1.2 26.3 1.6 26.9 2.6"/></svg>
+              Favorites
+            </h3>
+            <div class="home-row" id="home-row-favorites"></div>
           </div>
 
           <!-- Recently Added -->
@@ -183,26 +202,23 @@
             <div id="detail-actions">
               <button id="btn-download" disabled>Install</button>
               <button id="btn-launch"   disabled>Launch</button>
-              <button id="btn-delete"   disabled>Delete</button>
               <button id="btn-favorite" class="hidden" title="Toggle Favorite">☆ Favorite</button>
               <button id="btn-open-location" class="hidden" title="Open install folder">📁 Files</button>
+              <button id="btn-delete"   disabled>Delete</button>
               <button id="btn-add-to-steam" class="hidden" title="Add to Steam library"><svg viewBox="8 18 48 28" xmlns="http://www.w3.org/2000/svg" fill="currentColor"><path d="M20 20 L44 20 Q48.95 20 52.45 23.5 56 27.05 56 32 56 36.95 52.45 40.45 48.95 44 44 44 L20 44 Q15.05 44 11.5 40.45 8 36.95 8 32 8 27.05 11.5 23.5 15.05 20 20 20 M43.5 34.75 L41.9 31.4 41.9 34.9 40.7 34.9 40.7 29.1 41.9 29.1 43.9 33.3 45.8 29.1 47 29.1 47 34.9 45.8 34.9 45.8 31.35 44.2 34.75 43.5 34.75 M13.6 25.65 Q11 28.3 11 32 11 35.7 13.65 38.35 16.3 41 20 41 L44 41 Q47.7 41 50.35 38.35 53 35.7 53 32 53 28.3 50.35 25.65 47.7 23 44 23 L20 23 Q16.3 23 13.65 25.6 L13.6 25.65 M21.25 29.55 L20.7 30.5 20.05 30.15 19.3 30.05 18.65 30.2 Q18.4 30.35 18.4 30.65 18.4 31 18.8 31.2 L19.9 31.6 Q20.7 31.85 21 32.15 21.4 32.55 21.4 33.15 21.4 34.05 20.75 34.55 L19.1 35 Q17.9 35 17 34.5 L17.4 33.45 Q18.2 33.9 19.05 33.9 L19.85 33.7 20.1 33.25 Q20.1 32.95 19.75 32.75 L18.75 32.4 Q17.9 32.15 17.55 31.8 17.1 31.4 17.1 30.7 17.1 29.9 17.7 29.45 18.3 29 19.25 29 L20.45 29.2 21.25 29.55 M35.35 33.8 L34.95 34.9 33.65 34.9 35.9 29.1 37.15 29.1 39.45 34.9 38.1 34.9 37.65 33.8 35.35 33.8 M32.2 31.45 L32.2 32.5 29.8 32.5 29.8 33.85 32.55 33.85 32.55 34.9 28.55 34.9 28.55 29.1 32.55 29.1 32.55 30.15 29.8 30.15 29.8 31.45 32.2 31.45 M36.5 30.5 L35.7 32.8 37.35 32.8 36.5 30.5 M24.15 34.9 L24.15 30.15 22.35 30.15 22.35 29.1 27.2 29.1 27.2 30.15 25.4 30.15 25.4 34.9 24.15 34.9"/></svg></button>
               <button id="btn-clear-default" class="hidden" title="Clear default executable">✕ Clear Default EXE</button>
             </div>
+
+              <div id="progress-wrap" class="hidden">
+                <div id="progress-bar-bg"><div id="progress-bar"></div></div>
+                <span id="progress-text">0%</span>
+                <button id="btn-cancel-download" type="button">Cancel</button>
+              </div>
 
             <!-- Action buttons row 2: collections -->
             <div id="detail-collections-row">
               <button id="btn-add-to-collection" class="hidden" title="Add to Collection">+ Collection</button>
               <div id="detail-collection-chips"></div>
-            </div>
-
-            <!-- Progress -->
-            <div id="progress-wrap" class="hidden">
-              <div id="progress-bar-bg">
-                <div id="progress-bar"></div>
-              </div>
-              <span id="progress-text">0%</span>
-              <button id="btn-cancel-download">Cancel</button>
             </div>
           </div>
         </div>
@@ -248,6 +264,15 @@
 
     </main>
   </div><!-- /app -->
+
+  <div id="app-footer">
+    <div id="app-footer-progress" class="hidden">
+      <div id="app-footer-progress-bar"></div>
+    </div>
+    <div id="app-footer-left"></div>
+    <div id="app-footer-center"></div>
+    <div id="app-footer-right"></div>
+  </div>
 
   <!-- Filter & Sort modal -->
   <div id="filter-sort-modal" class="hidden">
