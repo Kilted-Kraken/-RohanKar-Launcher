@@ -1841,7 +1841,8 @@ async function onAddToSteam() {
 
   try {
     // StartDir must be the folder containing the exe, not the root install dir
-    const startDir = picked.substring(0, picked.lastIndexOf('\\'));
+    const separatorIndex = Math.max(picked.lastIndexOf('/'), picked.lastIndexOf('\\'));
+    const startDir = separatorIndex >= 0 ? picked.substring(0, separatorIndex) : '';
     const result = await window.electronAPI.addToSteam({
       appName:  getTitle(selectedGame),
       exePath:  picked,

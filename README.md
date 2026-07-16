@@ -23,6 +23,7 @@ A desktop game launcher for the classic PC game collection uploaded to [Archive.
 ### 🚀 Launching
 - Automatically finds and launches the correct executable
 - Smart exe picker for games with multiple launch options (e.g. DOSBox vs native)
+- On Linux, launches Windows games with Faugus Launcher (preferred) or Wine
 - Set a default executable so future launches skip the picker
 - Playtime tracking per game
 
@@ -31,7 +32,7 @@ A desktop game launcher for the classic PC game collection uploaded to [Archive.
 - Archive.org description, year, download count, and file size
 - Readme viewer (reads the readme packaged with the game)
 - Archive.org user reviews tab
-- Open install folder directly in Explorer
+- Open the install folder directly in the system file manager
 
 ### 🔔 Updates
 - Automatically checks for new releases on launch
@@ -50,10 +51,13 @@ A desktop game launcher for the classic PC game collection uploaded to [Archive.
 - Add any installed game to your Steam library as a Non-Steam shortcut directly from the launcher
 - Exe picker modal for games with multiple executables
 - Writes correctly-formatted shortcuts.vdf matching Steam's own format
+- Linux shortcuts use Faugus Launcher or Wine to start Windows games
 
 ---
 
 ## Installation
+
+### Windows
 
 1. Go to the [latest release](https://github.com/Kilted-Kraken/-RohanKar-Launcher/releases/latest)
 2. Download **RohanKar Launcher Setup x.x.x.exe**
@@ -63,11 +67,23 @@ A desktop game launcher for the classic PC game collection uploaded to [Archive.
 
 > **Upgrading from v1.0.8 or earlier?** The auto-updater in older versions does not work correctly. Please download and install **v1.0.9** manually from the link above. From v1.0.9 onwards, updates will be detected and linked to automatically.
 
+### Linux
+
+1. Install [Faugus Launcher](https://github.com/Faugus/faugus-launcher) (recommended) or Wine.
+2. Download the AppImage and make it executable: `chmod +x "RohanKar Launcher-x.x.x.AppImage"`.
+3. Run the AppImage.
+
+Build locally with `npm install` followed by `npm run build -- --linux appimage`.
+
+> **Development note:** Linux/AppImage and Faugus Launcher support in this fork was developed with assistance from OpenCode AI and tested on Fedora Linux 44.
+
 ---
 
 ## Requirements
 
-- Windows 10 or later
+- Windows 10 or later, or a modern x86_64 Linux distribution
+- Faugus Launcher or Wine is required to run Windows games on Linux
+- 7-Zip (`7z` or `7zz`) is recommended on Linux for 7z and RAR archives
 - Internet connection (to browse and download games from Archive.org)
 
 ---

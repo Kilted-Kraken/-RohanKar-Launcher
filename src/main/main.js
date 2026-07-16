@@ -19,6 +19,45 @@ const SETTINGS_PATH    = path.join(USER_DATA, 'settings.json');
 
 const THUMB_CACHE_DIR  = path.join(USER_DATA, 'thumbcache');
 
+function findSystemExecutable(names) {
+  const searchDirs = (process.env.PATH || '').split(path.delimiter).filter(Boolean);
+  for (const name of names) {
+    const candidates = path.isAbsolute(name)
+      ? [name]
+      : searchDirs.map(dir => path.join(dir, name));
+    for (const candidate of candidates) {
+      try {
+        fs.accessSync(candidate, fs.constants.X_OK);
+        return candidate;
+      } catch {}
+    }
+  }
+  return null;
+}
+
+function findFaugusLauncher() {
+  if (process.platform !== 'linux') return null;
+
+  const native = findSystemExecutable(['faugus-launcher', '/usr/bin/faugus-launcher']);
+  if (native) return { command: native, args: [], type: 'native' };
+
+  const home = app.getPath('home');
+  const flatpakRoots = [
+    path.join(home, '.local/share/flatpak/app/io.github.Faugus.faugus-launcher'),
+    '/var/lib/flatpak/app/io.github.Faugus.faugus-launcher',
+  ];
+  const flatpak = findSystemExecutable(['flatpak']);
+  if (flatpak && flatpakRoots.some(root => fs.existsSync(root))) {
+    return {
+      command: flatpak,
+      args: ['run', 'io.github.Faugus.faugus-launcher'],
+      type: 'flatpak',
+    };
+  }
+
+  return null;
+}
+
 [DEFAULT_GAMES_DIR, THUMB_CACHE_DIR].forEach(d => {
   if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true });
 });
@@ -525,12 +564,14 @@ ipcMain.handle('extract-archive', async (_, { filePath, identifier, subFolder })
 
   if (!fs.existsSync(destDir)) fs.mkdirSync(destDir, { recursive: true });
 
-  const ext    = filePath.toLowerCase();
-  const sevenZ = 'C:\\Program Files\\7-Zip\\7z.exe';
+  const ext = filePath.toLowerCase();
+  const sevenZ = process.platform === 'win32'
+    ? 'C:\\Program Files\\7-Zip\\7z.exe'
+    : findSystemExecutable(['7z', '7zz']);
 
   const unblockAfterExtract = () => unblockDirectory(destDir);
 
-  if ((ext.endsWith('.zip') || ext.endsWith('.7z') || ext.endsWith('.rar')) && fs.existsSync(sevenZ)) {
+  if ((ext.endsWith('.zip') || ext.endsWith('.7z') || ext.endsWith('.rar')) && sevenZ && fs.existsSync(sevenZ)) {
     return new Promise((resolve) => {
       execFile(sevenZ, ['x', filePath, `-o${destDir}`, '-y'], async (err) => {
         if (err) return resolve({ ok: false, error: err.message });
@@ -578,7 +619,8 @@ ipcMain.handle('extract-archive', async (_, { filePath, identifier, subFolder })
 //     hero.png           ← ignored
 //     Readme.txt         ← ignored
 //
-// We return only the .exe files directly inside the game subfolder (depth 1).
+// We return only the executable files directly inside the game subfolder (depth 1).
+// On Linux/macOS this also picks up .sh/.AppImage/executable binaries, not just .exe.
 // This prevents hundreds of DOSBox/game-internal exes from flooding the picker.
 
 const IGNORED_SUBDIRS = new Set(['extras', 'extra', 'bonus', 'soundtrack', 'manuals', 'manual']);
@@ -629,8 +671,44 @@ ipcMain.handle('launch-game', (_, { identifier, exePath }) => {
 
     const start = Date.now();
 
-    // shell.openPath uses Windows ShellExecute — handles UAC elevation prompts
-    // correctly, unlike execFile which just gets EACCES on elevated exes.
+    if (process.platform === 'linux') {
+      const ext = path.extname(exePath).toLowerCase();
+      let command = exePath;
+      let args = [];
+
+      if (ext === '.exe' || ext === '.msi') {
+        const faugus = findFaugusLauncher();
+        const wine = findSystemExecutable(['wine', 'wine64']);
+        if (faugus) {
+          command = faugus.command;
+          args = [...faugus.args, exePath];
+        } else if (wine) {
+          command = wine;
+          args = [exePath];
+        } else {
+          return resolve({
+            ok: false,
+            error: 'A Windows game runner is required. Install Faugus Launcher (recommended) or Wine.',
+          });
+        }
+      } else {
+        try { fs.chmodSync(exePath, fs.statSync(exePath).mode | fs.constants.S_IXUSR); } catch {}
+      }
+
+      const child = spawn(command, args, {
+        cwd: path.dirname(exePath),
+        detached: true,
+        stdio: 'ignore',
+      });
+      child.once('spawn', () => {
+        child.unref();
+        resolve({ ok: true });
+      });
+      child.once('error', err => resolve({ ok: false, error: err.message }));
+      return;
+    }
+
+    // shell.openPath uses Windows ShellExecute and the macOS Launch Services.
     shell.openPath(exePath).then((errMsg) => {
       if (errMsg) {
         resolve({ ok: false, error: errMsg });
@@ -692,8 +770,8 @@ ipcMain.handle('read-readme', (_, { installDir }) => {
 //   2. Scan — look in the install/download dirs for folders matching known identifiers
 //      that aren't already registered, and auto-register them.
 
-// Walk a directory tree looking for .exe files.
-// Strategy: scan the current directory for .exe files. If found, return them.
+// Walk a directory tree looking for executable files.
+// Strategy: scan the current directory for executables. If found, return them.
 // If not, recurse into non-ignored subdirectories (breadth-first by level) and
 // return the exes from the FIRST level that contains any. This handles installs
 // that are nested arbitrarily deep (e.g. identifier/ -> Game Name/ -> Game Name/ -> .exe)
@@ -736,7 +814,7 @@ function findExesInDir(installDir, _depth) {
       if (binExes.length) return binExes;
     }
 
-    // Collect .exe files directly in this folder
+    // Collect executable files directly in this folder
     const localExes = exesInDir(installDir);
     if (localExes.length) return localExes;
 
@@ -754,12 +832,31 @@ function findExesInDir(installDir, _depth) {
   } catch { return []; }
 }
 
-// Return .exe files directly inside a single directory (no recursion)
+// Executable extensions/forms we consider launchable.
+// On Windows only .exe matters. On Linux/macOS we additionally accept the
+// common portable-game formats plus any executable bit set on a file.
+const LINUX_EXE_EXTS = ['.sh', '.appimage', '.x86_64', '.run', '.bin', '.py'];
+function isExecutableFile(filePath, entry) {
+  const lower = entry.name.toLowerCase();
+  if (lower.endsWith('.exe')) return true;
+  if (process.platform === 'win32') return false;
+  if (LINUX_EXE_EXTS.some(ext => lower.endsWith(ext))) return true;
+  // No extension but has the executable permission bit set → treat as a binary
+  if (!lower.includes('.')) {
+    try {
+      const stat = fs.statSync(filePath);
+      return Boolean(stat.mode & fs.constants.S_IXUSR);
+    } catch { return false; }
+  }
+  return false;
+}
+
+// Return executable files directly inside a single directory (no recursion)
 function exesInDir(dir) {
   try {
     const results = [];
     for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-      if (entry.isFile() && entry.name.toLowerCase().endsWith('.exe')) {
+      if (entry.isFile() && isExecutableFile(path.join(dir, entry.name), entry)) {
         results.push(path.join(dir, entry.name));
       }
     }
@@ -931,6 +1028,10 @@ function setupAutoUpdater() {
     console.log('[updater] Dev mode — skipping update check');
     return;
   }
+  if (process.platform === 'linux') {
+    console.log('[updater] Linux releases are not published by the configured provider — skipping update check');
+    return;
+  }
 
   let autoUpdater;
   try {
@@ -1044,6 +1145,17 @@ function findSteamPath() {
     ];
     for (const c of candidates) {
       if (fs.existsSync(c)) return c;
+    }
+  } else if (process.platform === 'linux') {
+    const home = app.getPath('home');
+    const candidates = [
+      path.join(home, '.local/share/Steam'),
+      path.join(home, '.steam/steam'),
+      path.join(home, '.var/app/com.valvesoftware.Steam/.local/share/Steam'),
+      path.join(home, '.var/app/com.valvesoftware.Steam/.steam/steam'),
+    ];
+    for (const candidate of candidates) {
+      if (fs.existsSync(path.join(candidate, 'userdata'))) return candidate;
     }
   }
   return null;
@@ -1224,10 +1336,27 @@ ipcMain.handle('add-to-steam', async (_, { appName, exePath, startDir, iconPath 
     const userIds = getSteamUserIds(steamPath);
     if (!userIds.length) return { ok: false, error: 'No Steam user accounts found.' };
 
-    // Exe field is stored with surrounding quotes in the VDF — Steam requires this.
-    // The appID CRC is computed from the quoted exe string + appName, matching
-    // what Steam ROM Manager, SteamTinkerLaunch, and the ICE project all use.
-    const quotedExe = `"${exePath}"`;
+    let steamExe = exePath;
+    let launchOptions = '';
+    if (process.platform === 'linux' && ['.exe', '.msi'].includes(path.extname(exePath).toLowerCase())) {
+      const faugus = findFaugusLauncher();
+      const wine = findSystemExecutable(['wine', 'wine64']);
+      if (faugus?.type === 'native') {
+        steamExe = faugus.command;
+        launchOptions = `"${exePath}"`;
+      } else if (faugus?.type === 'flatpak') {
+        steamExe = faugus.command;
+        launchOptions = `run io.github.Faugus.faugus-launcher "${exePath}"`;
+      } else if (wine) {
+        steamExe = wine;
+        launchOptions = `"${exePath}"`;
+      } else {
+        return { ok: false, error: 'Install Faugus Launcher or Wine before adding Windows games to Steam.' };
+      }
+    }
+
+    // Steam stores executable paths with surrounding quotes in shortcuts.vdf.
+    const quotedExe = `"${steamExe}"`;
     const appId     = generateNonSteamAppId();
     const updated = [];
     const skipped = [];
@@ -1250,11 +1379,17 @@ ipcMain.handle('add-to-steam', async (_, { appName, exePath, startDir, iconPath 
       }
 
       // Check if already added (match by exe or appid)
-      const normalizedExe = exePath.replace(/\\/g, '/').toLowerCase();
+      const normalizePath = value => {
+        const normalized = value.replace(/^"|"$/g, '').replace(/\\/g, '/');
+        return process.platform === 'win32' ? normalized.toLowerCase() : normalized;
+      };
+      const normalizedExe = normalizePath(steamExe);
+      const normalizedGamePath = normalizePath(exePath);
       const alreadyExists = shortcuts.some(s => {
-        const sExe = (s.Exe || s.exe || '').replace(/\\/g, '/').toLowerCase()
-          .replace(/^"|"$/g, ''); // strip surrounding quotes for comparison
-        return sExe === normalizedExe || s.appid === appId;
+        const sExe = normalizePath(s.Exe || s.exe || '');
+        const sLaunchOptions = normalizePath(s.LaunchOptions || '');
+        return (sExe === normalizedExe && (!launchOptions || sLaunchOptions.includes(normalizedGamePath)))
+          || s.appid === appId;
       });
 
       if (alreadyExists) {
@@ -1271,17 +1406,20 @@ ipcMain.handle('add-to-steam', async (_, { appName, exePath, startDir, iconPath 
 
       // Add the new shortcut.
       // Exe: quoted path (Steam requires this for the launch command).
-      // StartDir: bare path WITHOUT quotes (quotes here break Steam's launch on Windows).
-      // Ensure StartDir has a trailing backslash — Steam writes it this way
-      const startDirSlashed = startDir.endsWith('\\') ? startDir : startDir + '\\';
+      // StartDir is stored without quotes. Windows Steam writes a trailing backslash;
+      // Linux Steam uses the directory as-is.
+      const resolvedStartDir = startDir || path.dirname(exePath);
+      const steamStartDir = process.platform === 'win32'
+        ? (resolvedStartDir.endsWith('\\') ? resolvedStartDir : resolvedStartDir + '\\')
+        : resolvedStartDir;
       shortcuts.push({
         appid:              appId,
         appname:            appName,
         Exe:                quotedExe,
-        StartDir:           startDirSlashed,
+        StartDir:           steamStartDir,
         icon:               '',
         ShortcutPath:       '',
-        LaunchOptions:      '',
+        LaunchOptions:      launchOptions,
         IsHidden:           0,
         AllowDesktopConfig: 1,
         AllowOverlay:       1,

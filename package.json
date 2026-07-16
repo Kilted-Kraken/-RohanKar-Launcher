@@ -40,6 +40,8 @@
       "icon": "assets/icons/rk-logo.icns"
     },
     "linux": {
+      "target": "AppImage",
+      "category": "Game",
       "icon": "assets/icons/rk-logo.png"
     },
     "publish": {
