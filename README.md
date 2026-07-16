@@ -16,7 +16,7 @@ A desktop game launcher for the classic PC game collection uploaded to [Archive.
 
 ### 📦 Download & Install
 - One-click download and automatic extraction (ZIP, 7z, RAR supported)
-- Automatically unblocks downloaded files so games launch without permission errors
+- Removes Windows download blocks and grants launch permission to native Linux executables
 - Optionally deletes the archive after installation to save space
 - Configurable download and install folder locations
 
@@ -35,8 +35,8 @@ A desktop game launcher for the classic PC game collection uploaded to [Archive.
 - Open the install folder directly in the system file manager
 
 ### 🔔 Updates
-- Automatically checks for new releases on launch
-- Notifies you when an update is available with a link to download it
+- Packaged Windows builds check for new releases on launch
+- Linux update checks are disabled until official Linux release artifacts are available
 
 ### 🎮 Gamepad / Controller Support
 
@@ -69,11 +69,58 @@ A desktop game launcher for the classic PC game collection uploaded to [Archive.
 
 ### Linux
 
-1. Install [Faugus Launcher](https://github.com/Faugus/faugus-launcher) (recommended) or Wine.
-2. Download the AppImage and make it executable: `chmod +x "RohanKar Launcher-x.x.x.AppImage"`.
-3. Run the AppImage.
+Linux support is currently available by building the AppImage from source. Until an AppImage is attached to an official GitHub release, there is no supported prebuilt Linux download.
 
-Build locally with `npm install` followed by `npm run build -- --linux appimage`.
+#### Fedora prerequisites
+
+```bash
+sudo dnf install nodejs npm 7zip
+```
+
+Install [Faugus Launcher](https://github.com/Faugus/faugus-launcher) to run Windows games. The native Fedora package is preferred:
+
+```bash
+sudo dnf copr enable faugus/faugus-launcher
+sudo dnf install faugus-launcher
+```
+
+Faugus can alternatively be installed from Flathub:
+
+```bash
+flatpak install flathub io.github.Faugus.faugus-launcher
+```
+
+Wine is supported as a fallback when Faugus Launcher is unavailable.
+
+#### Build and run
+
+```bash
+git clone https://github.com/Kilted-Kraken/-RohanKar-Launcher.git RohanKar-Launcher
+cd RohanKar-Launcher
+npm install
+npm run build -- --linux appimage
+chmod +x dist/*.AppImage
+./dist/RohanKar\ Launcher-*.AppImage
+```
+
+The completed AppImage is written to `dist/`. AppImage builds are portable and can be moved to a folder such as `~/Applications`.
+
+#### Linux behavior
+
+- Windows `.exe` files launch through native Faugus Launcher, Flatpak Faugus Launcher, or Wine in that order.
+- Native Linux scripts, AppImages, `.run` files, and executable binaries are discovered by the executable picker.
+- ZIP archives have a bundled extraction fallback; 7z and RAR archives require the system `7z` or `7zz` command.
+- Open-folder actions use the system file manager through `xdg-open`.
+- Add to Steam supports native Linux Steam locations and uses Faugus Launcher or Wine for Windows games.
+- Restart Steam after adding a shortcut so it appears in the library.
+
+#### Linux troubleshooting
+
+- If the AppImage is not executable, run `chmod +x dist/*.AppImage`.
+- If FUSE is unavailable, run the AppImage with `--appimage-extract-and-run` or install Fedora's `fuse-libs` package.
+- If a Windows game reports that no runner is available, verify Faugus with `flatpak list | grep Faugus` or `command -v faugus-launcher`.
+- If 7z or RAR extraction fails, verify 7-Zip with `command -v 7z`.
+- Flatpak Faugus can access games stored under the user's home directory. Custom locations may require an additional Flatpak filesystem permission.
 
 > **Development note:** Linux/AppImage and Faugus Launcher support in this fork was developed with assistance from OpenCode AI and tested on Fedora Linux 44.
 
@@ -81,10 +128,12 @@ Build locally with `npm install` followed by `npm run build -- --linux appimage`
 
 ## Requirements
 
-- Windows 10 or later, or a modern x86_64 Linux distribution
-- Faugus Launcher or Wine is required to run Windows games on Linux
-- 7-Zip (`7z` or `7zz`) is recommended on Linux for 7z and RAR archives
 - Internet connection (to browse and download games from Archive.org)
+- Windows 10 or later for the Windows build
+- A modern x86_64 Linux distribution for the AppImage build
+- Faugus Launcher or Wine to run Windows games on Linux
+- 7-Zip (`7z` or `7zz`) for 7z and RAR archives on Linux
+- Node.js and npm when building the Linux AppImage from source
 
 ---
 
